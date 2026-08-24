@@ -1,5 +1,12 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B57D0">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="암송">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>암송 테스트 · 개역개정</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -160,6 +167,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue);margin:3px 
 .btn:hover{filter:brightness(.92)}
 .btn:disabled{background:var(--surf2);color:var(--ink3);cursor:not-allowed}
 .btn.ghost{background:var(--surf);color:var(--ink);font-weight:500}
+.btn.outline{background:var(--card);color:var(--blue);border:1.5px solid var(--blue);font-weight:600}
+.btn.outline:hover{background:var(--blue);color:var(--onblue)}
 .btn.ghost:hover{background:var(--surf2);color:var(--ink)}
 .btnrow{display:flex;gap:9px;flex-wrap:wrap}
 .btnrow .btn{width:auto;flex:1;min-width:104px;padding:14px 8px}
@@ -325,6 +334,21 @@ mark{background:var(--warn-soft);color:var(--ink);border-radius:4px;padding:0 2p
 .howto>b{display:block;font-size:19px;font-weight:600;margin-bottom:12px}
 .howto .tips li{font-size:17px;color:var(--ink2)}
 .howto .tips li b{color:var(--ink);font-weight:600}
+.bigpct{font-size:52px;font-weight:600;line-height:1.1;margin:14px 0 2px;letter-spacing:-.03em;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bigpct span{font-size:26px}
+.prlist{max-width:620px;margin:24px auto 0}
+.prrow{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 4px;
+  border-bottom:1px solid var(--rule)}
+.prnm{font-size:17.5px;line-height:1.35;word-break:keep-all}
+.prn{font-family:var(--mono);font-size:16.5px;color:var(--ink3);white-space:nowrap}
+.prn.full{color:var(--good);font-weight:600}
+.prbar{grid-column:1/-1;height:7px;background:var(--surf2);border-radius:99px;overflow:hidden}
+.prfill{display:block;height:100%;background:var(--blue);border-radius:99px}
+.prfill.full{background:var(--good)}
+.recio{margin-top:18px}
+.riorow{margin-top:16px}
+.riomsg{margin:16px 0 0;text-align:center;background:var(--card)}
 .colback{max-width:620px;margin:26px auto 30px}
 .curtag{position:absolute;top:10px;right:10px;font-size:13px;font-weight:500;color:var(--blue);
   background:var(--blue-soft);border-radius:999px;padding:3px 10px}
@@ -444,7 +468,7 @@ const S = {
   picked: new Set(), open: new Set(),
   fields: {t:false, r:false, x:true},
   random: true, wrongOnly: false, limit: 0, contest: false, split: false, cnt: {},   // 0 = 전체
-  showWrong: false, confirmClear: false, deckShown: false, q: '',
+  showWrong: false, confirmClear: false, deckShown: false, q: '', msg: '',
   queue: [], answers: [], i: 0, graded: false, t0: 0
 };
 let STATS = {};
@@ -1448,6 +1472,7 @@ function renderSetup(){
             <div class="gbar"><div class="gfill" style="width:${Math.round(p/GMAX*100)}%"></div></div>
           </div>
           <button class="mini" id="gcol">키우는 것 고르기</button>
+          <button class="mini" id="gpr">진도 보기</button>
         </div>`; })()}
       <div class="chips themerow" id="ctheme">
         <button class="chip ${DARK?'':'on'}" data-th="light">밝게</button>
@@ -1583,6 +1608,7 @@ function renderSetup(){
 
   const $ = id => document.getElementById(id);
   if($('gcol')) $('gcol').onclick = renderCollection;
+  if($('gpr')) $('gpr').onclick = renderProgress;
   $('ctheme').onclick = e => { const b=e.target.closest('.chip'); if(!b) return;
     setTheme(b.dataset.th === 'dark'); putKey(TKEY, DARK?'dark':'light'); renderSetup(); };
   $('cver').onclick = e => { const b=e.target.closest('.chip'); if(!b || b.dataset.v===VER) return;
@@ -1691,6 +1717,18 @@ function updateCount(){
     : `${n}문제 시작`;
 }
 function wrongCount(){ return wrongList().length; }
+function isKnown(v){ return !!(STATS[key(v)] || {}).ok; }        // 가장 최근 채점에서 맞힌 구절
+function progressRows(){
+  const rows = [], idx = new Map();
+  VERSES.forEach(v=>{
+    const nm = v.g2 ? v.g1 + ' › ' + v.g2 : v.g1;
+    let r = idx.get(nm);
+    if(!r){ r = {nm, total:0, ok:0}; idx.set(nm, r); rows.push(r); }
+    r.total++;
+    if(isKnown(v)) r.ok++;
+  });
+  return rows;
+}
 function wrongList(){
   return VERSES.filter(v=>(STATS[key(v)]||{}).miss>0)
                .map(v=>({v, miss:STATS[key(v)].miss}));
@@ -2100,8 +2138,8 @@ function doGrade(isRetry){
     S.graded = true; S.firstOk = credited;
     const k = key(S.queue[S.i]);
     a.prev = STATS[k] ? Object.assign({}, STATS[k]) : null;   // 그만두기로 되돌릴 때 쓴다
-    if(credited) delete STATS[k];                             // 맞히면 복습 목록에서 빠진다
-    else { const st = STATS[k] || (STATS[k] = {miss:0}); st.miss = (st.miss||0) + 1; }
+    if(credited) STATS[k] = {ok:1};                           // 맞히면 복습 목록에서 빠지고 진도에 잡힌다
+    else STATS[k] = {miss: ((a.prev && a.prev.miss) || 0) + 1};
     saveStats();
     const wasWrong = !!(a.prev && a.prev.miss > 0);
     a.okF = {}; a.fixedF = {};
@@ -2170,6 +2208,65 @@ function next(){
   else finish();
 }
 
+/* ---------- 진도표 ---------- */
+function renderProgress(){
+  document.body.classList.remove('deckmode');    // 전체화면 스냅 모드 해제 — 안 하면 스크롤이 잠긴다
+  document.body.classList.add('nofab');
+  const rows = progressRows();
+  const tot = rows.reduce((a,r)=>a+r.total, 0), got = rows.reduce((a,r)=>a+r.ok, 0);
+  app.innerHTML = `
+    <div class="colhead">
+      <h2>진도</h2>
+      <div class="note">${VERNAME[VER]} · 가장 최근 채점에서 맞힌 구절을 셉니다</div>
+      <div class="bigpct">${Math.round(got/tot*100)}<span>%</span></div>
+      <div class="note">${tot}구절 중 <b>${got}구절</b></div>
+      <div class="gbar" style="max-width:340px;margin:14px auto 0"><div class="gfill" style="width:${got/tot*100}%"></div></div>
+    </div>
+    <div class="prlist">${rows.map(r=>`
+      <div class="prrow">
+        <span class="prnm">${esc(r.nm)}</span>
+        <span class="prn ${r.ok===r.total?'full':''}">${r.ok} / ${r.total}</span>
+        <span class="prbar"><span class="prfill ${r.ok===r.total?'full':''}" style="width:${r.ok/r.total*100}%"></span></span>
+      </div>`).join('')}</div>
+    <p class="colnote note">틀리거나 아직 안 풀어본 구절은 빠집니다. 힌트를 보고 맞힌 것도 빠집니다.</p>
+    <div class="btnrow colback"><button class="btn ghost" id="prback">돌아가기</button></div>`;
+  foot.innerHTML = '';
+  document.getElementById('prback').onclick = renderSetup;
+  window.scrollTo(0,0);
+}
+
+/* ---------- 기록 내보내기 · 불러오기 ---------- */
+function exportRecords(){
+  const data = {app:'암송테스트', v:1, at:new Date().toISOString(),
+                ver:VER, stats:STATS, grow:GROW};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+  a.download = '암송기록-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  S.msg = '기록을 파일로 내려받았습니다. 다른 기기에서 불러오면 그대로 이어집니다.';
+}
+function mergeRecords(d){                       // 큰 값 쪽으로 합친다 — 있던 기록은 지워지지 않는다
+  if(!d || typeof d !== 'object') throw new Error('형식이 다릅니다');
+  let nw = 0, ng = 0;
+  if(d.stats && typeof d.stats === 'object'){
+    Object.keys(d.stats).forEach(k=>{
+      const im = Math.max(0, +((d.stats[k]||{}).miss) || 0);
+      if(!im) return;
+      if(im > ((STATS[k]||{}).miss || 0)){ STATS[k] = {miss:im}; nw++; }
+      if((d.stats[k]||{}).ok && !STATS[k]){ STATS[k] = {ok:1}; nw++; }   // 맞힌 기록만 있으면 옮긴다
+    });
+    saveStats();
+  }
+  if(d.grow){
+    const g = gFix(d.grow);
+    Object.keys(g.pts).forEach(k=>{ if(g.pts[k] > (GROW.pts[k]||0)){ GROW.pts[k] = g.pts[k]; ng++; } });
+    Object.keys(g.done).forEach(k=>{ if(g.done[k] > (GROW.done[k]||0)){ GROW.done[k] = g.done[k]; ng++; } });
+    saveGrow();
+  }
+  return {nw, ng};
+}
+
 /* ---------- 모아둔 것 ---------- */
 function renderCollection(keep){
   document.body.classList.add('nofab');                 // keep: 보던 자리를 지킨다
@@ -2206,10 +2303,43 @@ function renderCollection(keep){
         <li>칸을 누르면 그동안 자라온 <b>모든 모습</b>을 다시 볼 수 있습니다.</li>
       </ul>
     </div>
+    <div class="howto recio">
+      <b>기록 옮기기</b>
+      <ul class="tips">
+        <li>기록은 이 브라우저에만 남습니다. 폰을 바꾸거나 브라우저를 정리하면 사라집니다.</li>
+        <li>내보내서 파일로 보관해 두면, 다른 기기에서 불러와 이어서 할 수 있습니다.</li>
+        <li>불러오면 <b>합쳐집니다.</b> 지금 있는 기록이 지워지지 않습니다.</li>
+      </ul>
+      <div class="btnrow riorow">
+        <button class="btn" id="rexp">기록 내보내기</button>
+        <button class="btn outline" id="rimp">기록 불러오기</button>
+      </div>
+      <input type="file" id="rfile" accept=".json,application/json" hidden>
+      ${S.msg ? `<div class="count riomsg">${esc(S.msg)}</div>` : ''}
+    </div>
     <div class="btnrow colback"><button class="btn ghost" id="colback">돌아가기</button></div>`;
   foot.innerHTML = '';
   document.querySelectorAll('.colcard').forEach(b=> b.onclick = ()=> renderSpecies(b.dataset.k));
-  document.getElementById('colback').onclick = renderSetup;
+  document.getElementById('rexp').onclick = ()=>{ exportRecords(); renderCollection(true); };
+  const file = document.getElementById('rfile');
+  document.getElementById('rimp').onclick = ()=>{ S.msg = ''; file.value = ''; file.click(); };
+  file.onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try{
+        const r = mergeRecords(JSON.parse(rd.result));
+        S.msg = r.nw || r.ng
+          ? `불러왔습니다. 다시 볼 구절 ${r.nw}개, 키우기 기록 ${r.ng}건이 더해졌습니다.`
+          : '불러왔습니다. 더 새로운 기록은 없었습니다.';
+      }catch(err){ S.msg = '이 파일은 읽을 수 없습니다. 내보내기로 만든 파일인지 확인해 주세요.'; }
+      renderCollection(true);
+    };
+    rd.onerror = ()=>{ S.msg = '파일을 읽지 못했습니다.'; renderCollection(true); };
+    rd.readAsText(f);
+  };
+  document.getElementById('colback').onclick = ()=>{ S.msg = ''; renderSetup(); };
   window.scrollTo(0, keep ? y : 0);
 }
 
