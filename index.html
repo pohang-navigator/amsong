@@ -1324,12 +1324,14 @@ async function abandon(){          // 결과도 기록도 남기지 않고 처�
   await clearSession();
   S.queue = []; S.answers = []; S.i = 0; S.graded = false; S.snap = '';
   S.deckShown = false;
+  try{ history.replaceState({s:'setup'}, ''); }catch(e){}
   renderSetup();
 }
 async function pause(){
   await saveSession(true);
   S.queue = []; S.answers = []; S.i = 0; S.graded = false;
   await loadSession();
+  try{ history.replaceState({s:'setup'}, ''); }catch(e){}
   renderSetup();
 }
 
@@ -1607,8 +1609,8 @@ function renderSetup(){
   foot.innerHTML = '';
 
   const $ = id => document.getElementById(id);
-  if($('gcol')) $('gcol').onclick = renderCollection;
-  if($('gpr')) $('gpr').onclick = renderProgress;
+  if($('gcol')) $('gcol').onclick = ()=> navTo({s:'collection'}, renderCollection);
+  if($('gpr'))  $('gpr').onclick  = ()=> navTo({s:'progress'}, renderProgress);
   $('ctheme').onclick = e => { const b=e.target.closest('.chip'); if(!b) return;
     setTheme(b.dataset.th === 'dark'); putKey(TKEY, DARK?'dark':'light'); renderSetup(); };
   $('cver').onclick = e => { const b=e.target.closest('.chip'); if(!b || b.dataset.v===VER) return;
@@ -1754,7 +1756,7 @@ function startWith(list){                    // 고른 구절만 바로 낸다
   clearSession();
   S.queue = list; S.answers = list.map(()=>null);
   S.i = 0; S.graded = false; S.snap = ''; S.t0 = Date.now();
-  renderTest();
+  navTo({s:'test'}, renderTest);
 }
 function start(){
   if(allThree()) S.random = false;
@@ -1769,7 +1771,7 @@ function start(){
     if(S.limit) q = q.slice(0, S.limit);      // 고른 범위에서 그만큼만
   }
   S.queue=q; S.answers=q.map(()=>null); S.i=0; S.graded=false; S.t0=Date.now();
-  renderTest();
+  navTo({s:'test'}, renderTest);
 }
 /* ---------- 암송대회 시뮬레이션 ----------
    구분 17개. 아래로 갈수록 우선순위가 높다.
@@ -2208,6 +2210,29 @@ function next(){
   else finish();
 }
 
+/* ---------- 브라우저 뒤로가기 ---------- */
+function navTo(st, fn){                       // 앞으로 갈 때: 기록에 남기고 그린다
+  try{ history.pushState(st, ''); }catch(e){}
+  fn();
+}
+function navBack(){                           // 뒤로 갈 때: 브라우저에 맡긴다
+  if(history.state && history.state.s && history.state.s !== 'setup') history.back();
+  else renderSetup();
+}
+function navShow(st){                         // 뒤로가기로 도착한 화면 그리기
+  const n = (st && st.s) || 'setup';
+  if(n === 'collection') return renderCollection();
+  if(n === 'species')    return renderSpecies(st.k);
+  if(n === 'search')     return renderSearch();
+  if(n === 'progress')   return renderProgress();
+  if(n === 'test' && S.queue.length && S.i < S.queue.length) return renderTest();
+  if(S.queue.length && S.i < S.queue.length) saveSession(true);   // 시험 중이었다면 저장하고 나간다
+  S.queue = []; S.answers = []; S.i = 0; S.graded = false;
+  S.msg = '';
+  renderSetup();
+}
+window.addEventListener('popstate', e => navShow(e.state));
+
 /* ---------- 진도표 ---------- */
 function renderProgress(){
   document.body.classList.remove('deckmode');    // 전체화면 스냅 모드 해제 — 안 하면 스크롤이 잠긴다
@@ -2231,7 +2256,7 @@ function renderProgress(){
     <p class="colnote note">틀리거나 아직 안 풀어본 구절은 빠집니다. 힌트를 보고 맞힌 것도 빠집니다.</p>
     <div class="btnrow colback"><button class="btn ghost" id="prback">돌아가기</button></div>`;
   foot.innerHTML = '';
-  document.getElementById('prback').onclick = renderSetup;
+  document.getElementById('prback').onclick = navBack;
   window.scrollTo(0,0);
 }
 
@@ -2319,7 +2344,8 @@ function renderCollection(keep){
     </div>
     <div class="btnrow colback"><button class="btn ghost" id="colback">돌아가기</button></div>`;
   foot.innerHTML = '';
-  document.querySelectorAll('.colcard').forEach(b=> b.onclick = ()=> renderSpecies(b.dataset.k));
+  document.querySelectorAll('.colcard').forEach(b=> b.onclick = ()=>
+    navTo({s:'species', k:b.dataset.k}, ()=>renderSpecies(b.dataset.k)));
   document.getElementById('rexp').onclick = ()=>{ exportRecords(); renderCollection(true); };
   const file = document.getElementById('rfile');
   document.getElementById('rimp').onclick = ()=>{ S.msg = ''; file.value = ''; file.click(); };
@@ -2339,7 +2365,7 @@ function renderCollection(keep){
     rd.onerror = ()=>{ S.msg = '파일을 읽지 못했습니다.'; renderCollection(true); };
     rd.readAsText(f);
   };
-  document.getElementById('colback').onclick = ()=>{ S.msg = ''; renderSetup(); };
+  document.getElementById('colback').onclick = ()=>{ S.msg = ''; navBack(); };
   window.scrollTo(0, keep ? y : 0);
 }
 
@@ -2378,7 +2404,7 @@ function renderSpecies(kind){
   const $ = id => document.getElementById(id);
   if($('pick')) $('pick').onclick = ()=>{ GROW.kind = kind; saveGrow(); renderCollection(); };
   if($('restart')) $('restart').onclick = ()=>{ gRestart(kind); renderSpecies(kind); };
-  $('back').onclick = ()=> renderCollection();
+  $('back').onclick = navBack;
   window.scrollTo(0,0);
 }
 
@@ -2401,11 +2427,54 @@ function mark(text, q){                       // 찾은 낱말에 표시 (띄어
   }
   return out + esc(text.slice(last));
 }
+function searchGroups(list){                 // 범위(대구분 › 소구분)별로 묶는다
+  const groups = [];
+  list.forEach(v=>{
+    const gk = [v.g1, v.g2, v.g3].filter(Boolean).join(' › ');
+    const last = groups[groups.length-1];
+    if(last && last.gk === gk) last.list.push(v);
+    else groups.push({gk, list:[v]});
+  });
+  return groups;
+}
+function paintSearch(){                      // 검색창은 건드리지 않고 결과만 갈아 끼운다
+  const hits = searchHits(S.q || ''), shown = hits.slice(0, 80);
+  const cnt = document.getElementById('scount');
+  const list = document.getElementById('slist');
+  const acts = document.getElementById('sacts');
+  if(!cnt || !list || !acts) return;
+
+  cnt.textContent = !S.q ? '찾을 낱말을 입력하세요.'
+    : hits.length ? `${hits.length}구절을 찾았습니다.${hits.length > shown.length ? ` 앞의 ${shown.length}개만 보여줍니다.` : ''}`
+    : '찾은 구절이 없습니다.';
+
+  list.innerHTML = searchGroups(shown).map(g=>`
+    <div class="sgroup">
+      <div class="sgtitle">${esc(g.gk)}<span class="sgn">${g.list.length}구절</span></div>
+      ${g.list.map(v=>`
+        <div class="sitem">
+          <div class="shead">
+            <span class="rf">${esc(v.r)}</span>
+            <span class="stt">${esc(shownTitle(v))}</span>
+            <button class="wgo" data-go="${esc(key(v))}">풀어보기</button>
+          </div>
+          <div class="stext">${mark(v.x, S.q || '')}</div>
+        </div>`).join('')}
+    </div>`).join('');
+
+  acts.innerHTML = hits.length
+    ? `<button class="btn" id="sall">찾은 ${Math.min(hits.length, 60)}구절 풀기</button>` : '';
+  const all = document.getElementById('sall');
+  if(all) all.onclick = ()=> startWith(hits.slice(0, 60));
+
+  list.onclick = e => {
+    const b = e.target.closest('.wgo'); if(!b) return;
+    const v = VMAP.get(b.dataset.go); if(v) startWith([v]);
+  };
+}
 function renderSearch(){
   document.body.classList.remove('deckmode');
   document.body.classList.add('nofab');          // 이미 찾기 화면
-  const hits = searchHits(S.q || '');
-  const shown = hits.slice(0, 80);
   app.innerHTML = `
     <div class="colhead">
       <h2>구절 찾기</h2>
@@ -2418,37 +2487,12 @@ function renderSearch(){
       <input class="tin" id="sq" value="${esc(S.q || '')}" placeholder="예: 함이라"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     </div>
-    <div class="colnote note" id="scount">${
-      !S.q ? '찾을 낱말을 입력하세요.'
-      : hits.length ? `${hits.length}구절을 찾았습니다.${hits.length > shown.length ? ` 앞의 ${shown.length}개만 보여줍니다.` : ''}`
-      : '찾은 구절이 없습니다.'}</div>
-    <div class="slist">${(()=>{
-      const groups = [];                        // 범위(대구분 › 소구분) 순서대로 묶는다
-      shown.forEach(v=>{
-        const gk = [v.g1, v.g2, v.g3].filter(Boolean).join(' › ');
-        const last = groups[groups.length-1];
-        if(last && last.gk === gk) last.list.push(v);
-        else groups.push({gk, list:[v]});
-      });
-      return groups.map(g=>`
-        <div class="sgroup">
-          <div class="sgtitle">${esc(g.gk)}<span class="sgn">${g.list.length}구절</span></div>
-          ${g.list.map(v=>`
-            <div class="sitem">
-              <div class="shead">
-                <span class="rf">${esc(v.r)}</span>
-                <span class="stt">${esc(shownTitle(v))}</span>
-                <button class="wgo" data-go="${esc(key(v))}">풀어보기</button>
-              </div>
-              <div class="stext">${mark(v.x, S.q || '')}</div>
-            </div>`).join('')}
-        </div>`).join('');
-    })()}</div>
-    <div class="btnrow colback">
-      ${hits.length ? `<button class="btn" id="sall">찾은 ${Math.min(hits.length, 60)}구절 풀기</button>` : ''}
-      <button class="btn ghost" id="sback">돌아가기</button>
-    </div>`;
+    <div class="colnote note" id="scount"></div>
+    <div class="slist" id="slist"></div>
+    <div class="btnrow colback" id="sacts"></div>
+    <div class="btnrow colback"><button class="btn ghost" id="sback">돌아가기</button></div>`;
   foot.innerHTML = '';
+
   document.getElementById('sver').onclick = e => {
     const b = e.target.closest('.chip');
     if(!b || b.dataset.v === VER) return;
@@ -2456,18 +2500,18 @@ function renderSearch(){
     putKey(VKEY, VER);
     renderSearch();
   };
+
   const box = document.getElementById('sq');
   let t;
-  box.oninput = e => { S.q = e.target.value; clearTimeout(t); t = setTimeout(()=>{
-    const pos = box.selectionStart; renderSearch();
-    const nb = document.getElementById('sq'); nb.focus(); try{ nb.setSelectionRange(pos,pos); }catch(err){}
-  }, 250); };
-  document.querySelectorAll('.wgo').forEach(b=> b.onclick = ()=>{
-    const v = VMAP.get(b.dataset.go); if(v) startWith([v]); });
-  const all = document.getElementById('sall');
-  if(all) all.onclick = ()=> startWith(hits.slice(0, 60));
-  document.getElementById('sback').onclick = renderSetup;
+  box.oninput = e => {                        // 화면을 다시 그리지 않아 한글 조합이 끊기지 않는다
+    S.q = e.target.value;
+    clearTimeout(t);
+    t = setTimeout(paintSearch, 200);
+  };
+  document.getElementById('sback').onclick = navBack;
+  paintSearch();
   if(S.q) box.focus();
+  window.scrollTo(0,0);
 }
 
 /* ---------- result ---------- */
@@ -2485,7 +2529,7 @@ function finish(){
   const skips = res.filter(r=>r.skipped);
   const redo = list => ()=>{                      // 고른 것만 다시 낸다
     S.queue = list.map(r=>r.v); S.answers = S.queue.map(()=>null);
-    S.i=0; S.graded=false; S.t0=Date.now(); renderTest();
+    S.i=0; S.graded=false; S.t0=Date.now(); navTo({s:'test'}, renderTest);
   };
   const sec = Math.round((Date.now()-S.t0)/1000);
   const mm = Math.floor(sec/60), ss = sec%60;
@@ -2540,7 +2584,7 @@ function finish(){
 
   if(document.getElementById('again'))    document.getElementById('again').onclick = redo(wrong);
   if(document.getElementById('againAll')) document.getElementById('againAll').onclick = redo([...wrong, ...skips]);
-  document.getElementById('home').onclick = renderSetup;
+  document.getElementById('home').onclick = navBack;
 }
 
 /* ---------- keys ---------- */
@@ -2600,7 +2644,7 @@ document.addEventListener('visibilitychange', ()=>{         // 다른 앱·탭�
 window.addEventListener('pagehide', saveIfRunning);          // 창을 닫거나 페이지를 벗어날 때
 window.addEventListener('beforeunload', saveIfRunning);
 
-document.getElementById('fab').onclick = ()=> renderSearch();
+document.getElementById('fab').onclick = ()=> navTo({s:'search'}, renderSearch);
 
 /* ---------- boot ---------- */
 window.addEventListener('error', e=>{        // 화면이 비어 버리면 원인을 보여 준다
@@ -2618,6 +2662,7 @@ window.addEventListener('error', e=>{        // 화면이 비어 버리면 원�
   const v = await getKey(VKEY);
   setVersion(VERNAME[v] ? v : 'gae');
   await loadSession();
+  try{ history.replaceState({s:'setup'}, ''); }catch(e){}
   renderSetup();
   }catch(err){
     app.innerHTML = `<div class="bootfail"><b>화면을 여는 중 문제가 생겼습니다</b>
