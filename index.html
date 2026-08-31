@@ -38,6 +38,21 @@ body.dark{
   --miss-bg:rgba(242,184,181,.20);
   color-scheme:dark;
 }
+/* 폰이 어둡게 설정돼 있으면 처음부터 어둡게 그린다.
+   이게 있어야 브라우저(삼성 인터넷·크롬)가 "이 사이트는 다크모드가 없구나" 하고
+   제멋대로 색을 뒤집는 것을 멈춘다. 값은 위 body.dark와 항상 같이 고칠 것. */
+@media (prefers-color-scheme: dark){
+  body:not(.light){
+    --bg:#131314; --surf:#1E1F20; --surf2:#2C2D2F; --card:#1A1B1C;
+    --ink:#E8EAED; --ink2:#C9CCCF; --ink3:#A2A9B0; --rule:#44474B;
+    --blue:#A8C7FA; --blue-soft:#1E3A63; --onblue:#062E6F;
+    --grad:linear-gradient(90deg,#8AB4F8 0%,#C58AF9 45%,#F2A2A2 100%);
+    --good:#7BD69C; --good-soft:#1D3527; --bad:#F2B8B5; --bad-soft:#3E2422;
+    --warn:#F0C36A; --warn-soft:#3A3020;
+    --miss-bg:rgba(242,184,181,.20);
+    color-scheme:dark;
+  }
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -477,6 +492,11 @@ body:not(.deckmode) .dots{display:none}
   padding:4px 10px;border-radius:999px;transition:.15s}
 .vact .wgo:hover{background:var(--blue-soft);color:var(--blue);filter:none}
 .vtt{font-size:17.5px;font-weight:600;line-height:1.4;margin-top:3px;word-break:keep-all}
+.vsrcs{margin-top:7px;display:flex;flex-direction:column;gap:5px}
+.vsrc{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.vtag{flex:none;font-size:13.5px;font-weight:500;color:var(--ink3);background:var(--surf2);
+  border-radius:999px;padding:3px 10px;word-break:keep-all}
+.vsrctt{font-size:16.5px;font-weight:600;line-height:1.4;word-break:keep-all}
 .vtext{font-size:18px;line-height:1.78;color:var(--ink2);word-break:keep-all;
   margin-top:11px;padding-top:11px;border-top:1px dashed var(--rule)}
 .vitem.hid{cursor:pointer}
@@ -490,6 +510,28 @@ body:not(.deckmode) .dots{display:none}
   .vref{font-size:18.5px}
   .vact{margin-left:0;width:100%;justify-content:space-between}
 }
+
+/* ---------- 자주 틀리는 구절 ---------- */
+.t5{max-width:620px;margin:0 auto 22px;background:var(--surf);border-radius:var(--r-lg);
+  padding:18px 20px}
+.t5>b{display:block;font-size:18px;font-weight:600;margin-bottom:10px}
+.t5list{margin-bottom:10px}
+.t5row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  padding:9px 10px;border-radius:12px;background:none;transition:.15s}
+.t5row:hover{background:var(--surf2)}
+.t5no{flex:none;width:22px;height:22px;border-radius:50%;background:var(--blue-soft);
+  color:var(--blue);font-family:var(--mono);font-size:13.5px;font-weight:600;
+  display:grid;place-items:center}
+.t5ref{flex:none;font-family:var(--mono);font-size:16.5px;color:var(--blue);white-space:nowrap}
+.t5tt{flex:1;min-width:0;font-size:16.5px;color:var(--ink2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t5n{flex:none;font-size:15px;color:var(--bad);font-weight:500}
+@media (max-width:420px){.t5tt{display:none}}
+
+/* 구약 · 신약 머리 */
+.bkside{font-size:15px;font-weight:600;color:var(--ink3);letter-spacing:.06em;
+  padding:18px 2px 6px;border-bottom:1px solid var(--rule);margin-bottom:4px}
+.prlist .bkside:first-child{padding-top:0}
 
 /* ---------- 도움말 버튼 ---------- */
 .helpbtn{display:inline-flex;align-items:center;gap:9px;margin-left:auto;
@@ -535,6 +577,7 @@ const S = {
   fields: {t:false, r:false, x:true},
   random: true, wrongOnly: false, limit: 0, contest: false, split: false, cnt: {},   // 0 = 전체
   showWrong: false, confirmClear: false, deckShown: false, q: '', msg: '',
+  pmode: 'group', vhide: false, vopen: new Set(),      // 구절 보기: 구분별/성경별, 본문 가리기
   queue: [], answers: [], i: 0, graded: false, t0: 0
 };
 let STATS = {};
@@ -654,7 +697,7 @@ const GNAME = {
   chick: ['알','깨어나는 알','병아리','솜털 병아리','중병아리','볏이 난 닭','어엿한 닭','새벽을 알리는 닭'],
   fly:   ['알','애벌레','자란 애벌레','번데기','갈라진 번데기','날개 펴는 나비','나비','빈 무덤과 나비'],
   goldfish: ['알','부화','치어','어린 금붕어','금붕어','꼬리가 자란 금붕어','자란 금붕어','사람을 낚는 그물'],
-  cat:   [ '웅크린 아기', '눈 뜬 아기', '아기 고양이', '장난치는 고양이', '청소년 고양이', '고양이', '생선을 먹는 고양이', '십자 창 빛 아래의 고양이' ],
+  cat:   [ '웅크린 아기', '눈 뜬 아기', '아기 고양이', '장난치는 아기 고양이', '청소년 고양이', '고양이', '생선을 먹는 고양이', '바닷가 숯불 곁의 고양이' ],
   dog:   ['웅크린 아기','눈 뜬 아기','아기 강아지','뛰노는 강아지','청소년 강아지','개','늠름한 개','등불 곁에서 기다림'],
   snail: ['알','갓 나온 달팽이','작은 껍데기','껍데기 한 바퀴','두 바퀴','다 자란 달팽이','이슬 맺힌 달팽이','십자가를 오르는 달팽이'],
   turtle:[ '알', '깨어나는 알', '아기 거북', '어린 거북', '등껍질이 굳음', '거북이', '헤엄치는 거북', '반석 위의 거북이' ],
@@ -1038,7 +1081,6 @@ const GART = {
      <path d="M40 32l-1-6 6 3zM60 32l1-6-6 3z" fill="#F2C3A0"/>
      <circle cx="44" cy="43" r="2.4" fill="#2E2A26"/><circle cx="56" cy="43" r="2.4" fill="#2E2A26"/>
      <path d="M45 48q2.5 3 5 0q2.5 3 5 0" stroke="#2E2A26" stroke-width="2" fill="none" stroke-linecap="round"/>
-     <path d="M38 46l-9-3M38 51l-9 2" stroke="#C77F3A" stroke-width="1.5" stroke-linecap="round"/>
      <path d="M76 62c9-11 16-4 11 5" stroke="#E09A4E" stroke-width="6" fill="none" stroke-linecap="round"/>
      <path d="M38 62c-8 1-13 6-12 11" stroke="#E09A4E" stroke-width="9" fill="none" stroke-linecap="round"/>
      <circle cx="20" cy="76" r="12" fill="#D98AA8"/>
@@ -1061,29 +1103,45 @@ const GART = {
      <path d="M26 40l-10-3M26 45l-10 2" stroke="#C77F3A" stroke-width="1.6" stroke-linecap="round"/>
      <path d="M74 66c14-4 16-18 8-24" stroke="#E09A4E" stroke-width="7" fill="none" stroke-linecap="round"/>
      <path d="M36 82v4M54 82v4" stroke="#C77F3A" stroke-width="5" stroke-linecap="round"/>`,
-    `${soil}<ellipse cx="42" cy="66" rx="26" ry="18" fill="#E09A4E"/>
+    `${soil}<path d="M18 66c-14-4-16-18-8-24" stroke="#E09A4E" stroke-width="7" fill="none" stroke-linecap="round"/>
+     <ellipse cx="42" cy="66" rx="26" ry="18" fill="#E09A4E"/>
      <circle cx="50" cy="42" r="18" fill="#E09A4E"/>
      <path d="M36 30l-3-13 13 6zM64 30l3-13-13 6z" fill="#E09A4E"/>
      <path d="M37 29l-1-7 7 4zM63 29l1-7-7 4z" fill="#F2C3A0"/>
      <circle cx="43" cy="41" r="2.6" fill="#2E2A26"/><circle cx="57" cy="41" r="2.6" fill="#2E2A26"/>
      <path d="M45 49q2.5 3 5 0q2.5 3 5 0" stroke="#2E2A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-     <path d="M32 44l-11-4M32 50l-11 2" stroke="#C77F3A" stroke-width="1.6" stroke-linecap="round"/>
-     <path d="M18 70c14-4 14-16 4-20" stroke="#E09A4E" stroke-width="7" fill="none" stroke-linecap="round"/>
+     <path d="M68 44l11-4M68 50l11 2" stroke="#C77F3A" stroke-width="1.6" stroke-linecap="round"/>
      <ellipse cx="74" cy="78" rx="15" ry="7" fill="#8FB6D6"/>
      <path d="M89 78l9-6v12z" fill="#6E9BC0"/>
      <circle cx="66" cy="76" r="2" fill="#F7FAFC"/>
      <path d="M70 72c4 3 4 9 0 12" stroke="#6E9BC0" stroke-width="1.8" fill="none"/>`,
-    `<path d="M14 8h64v56H14z" fill="#F7E7BC"/>
-     <path d="M14 8h64v56H14z" fill="none" stroke="#B99A63" stroke-width="4"/>
-     <path d="M46 8v56M14 32h64" stroke="#B99A63" stroke-width="7"/>
-     <path d="M14 64l-6 22h84l-6-22z" fill="#FBF0D3" opacity=".8"/>
-     <path d="M6 90h88" stroke="#C9BCA6" stroke-width="4" stroke-linecap="round"/>
-     <ellipse cx="44" cy="82" rx="25" ry="12" fill="#E09A4E"/>
-     <circle cx="40" cy="66" r="14" fill="#E09A4E"/>
-     <path d="M29 56l-2-10 10 5zM51 56l2-10-10 5z" fill="#E09A4E"/>
-     <path d="M33 66q4 4 8 0M43 66q4 4 8 0" stroke="#2E2A26" stroke-width="2" fill="none" stroke-linecap="round"/>
-     <path d="M35 72q2.5 3 5 0q2.5 3 5 0" stroke="#2E2A26" stroke-width="2" fill="none" stroke-linecap="round"/>
-     <path d="M68 84c14-3 14-15 4-18" stroke="#E09A4E" stroke-width="7" fill="none" stroke-linecap="round"/>`,
+    `<path d="M2 24h96v22H2z" fill="#CFE4F2"/>
+     <path d="M8 30h16M32 40h22M62 29h20M14 43h26M58 44h28" stroke="#A8C9E4" stroke-width="1.6" stroke-linecap="round"/>
+     <path d="M20 26h20l-4 6H24z" fill="#A9855A"/>
+     <path d="M30 26V14l8 12z" fill="#F5EDDD"/>
+     <path d="M2 46h96v42H2z" fill="#F0E2C6"/>
+     <path d="M2 46h96" stroke="#C9B78F" stroke-width="1.4"/>
+     <ellipse cx="18" cy="80" rx="8" ry="5" fill="#E8C98A"/>
+     <ellipse cx="15" cy="75" rx="7" ry="4.5" fill="#F2DBA8"/>
+     <ellipse cx="46" cy="78" rx="18" ry="6.5" fill="#4A423C"/>
+     <circle cx="37" cy="76" r="4.5" fill="#5E534A"/><circle cx="46" cy="75" r="5" fill="#6E6157"/>
+     <circle cx="55" cy="76" r="4.5" fill="#5E534A"/>
+     <ellipse cx="46" cy="76" rx="13" ry="4" fill="#E2632A" opacity=".6"/>
+     <path d="M40 70c-6-6-3-13 0-16 3 5 9 5 7 11-1 4-4 5-7 5z" fill="#F0A23C"/>
+     <path d="M40 68c-3-3-1-7 0-8 2 2 4 3 3 6-1 2-2 2-3 2z" fill="#FFD08A"/>
+     <g transform="rotate(-7 52 68)">
+       <ellipse cx="52" cy="68" rx="12" ry="4.5" fill="#8FB6D6"/>
+       <path d="M64 68l7-4v8z" fill="#6E9BC0"/>
+       <circle cx="45" cy="67" r="1.5" fill="#F7FAFC"/>
+     </g>
+     <path d="M88 80c9-2 9-13 2-15" stroke="#E09A4E" stroke-width="6" fill="none" stroke-linecap="round"/>
+     <ellipse cx="77" cy="77" rx="12" ry="10" fill="#E09A4E"/>
+     <circle cx="75" cy="60" r="10" fill="#E09A4E"/>
+     <path d="M67 52l-2-8 8 4zM83 52l2-8-8 4z" fill="#E09A4E"/>
+     <path d="M68 51l-1-4 4 2zM82 51l1-4-4 2z" fill="#F2C3A0"/>
+     <circle cx="71" cy="60" r="1.9" fill="#2E2A26"/><circle cx="79" cy="60" r="1.9" fill="#2E2A26"/>
+     <path d="M72 65q1.8 2.2 3.5 0q1.8 2.2 3.5 0" stroke="#2E2A26" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+     <path d="M65 61l-8-3M65 66l-8 2" stroke="#C77F3A" stroke-width="1.4" stroke-linecap="round"/>`,
   ],
   dog: [
     `${soil}<ellipse cx="50" cy="68" rx="20" ry="13" fill="#C98F5A"/>
@@ -1337,7 +1395,11 @@ const QKEY = 'memorize:session';
 const VKEY = 'memorize:version';
 const TKEY = 'memorize:theme';
 let DARK = false;
-function setTheme(on){ DARK = !!on; document.body.classList.toggle('dark', DARK); }
+function setTheme(on){                 // light 클래스가 있어야 폰이 어두워도 밝게가 유지된다
+  DARK = !!on;
+  document.body.classList.toggle('dark', DARK);
+  document.body.classList.toggle('light', !DARK);
+}
 let SESSION = null;                       // 저장돼 있는 미완료 시험
 async function saveSession(withDrafts){
   if(!S.queue.length || S.i >= S.queue.length) return;
@@ -1470,6 +1532,33 @@ function normRef(s){
              .replace(/:+/g,':').replace(/[:,-]+$/,'');
   return book + rest;
 }
+/* 성경 순서와 정식 이름. 앞 39권이 구약이다. */
+const BOOK_SEQ = [
+  ['창','창세기'],['출','출애굽기'],['레','레위기'],['민','민수기'],['신','신명기'],
+  ['수','여호수아'],['삿','사사기'],['룻','룻기'],['삼상','사무엘상'],['삼하','사무엘하'],
+  ['왕상','열왕기상'],['왕하','열왕기하'],['대상','역대상'],['대하','역대하'],['스','에스라'],
+  ['느','느헤미야'],['에','에스더'],['욥','욥기'],['시','시편'],['잠','잠언'],
+  ['전','전도서'],['아','아가'],['사','이사야'],['렘','예레미야'],['애','예레미야애가'],
+  ['겔','에스겔'],['단','다니엘'],['호','호세아'],['욜','요엘'],['암','아모스'],
+  ['옵','오바댜'],['욘','요나'],['미','미가'],['나','나훔'],['합','하박국'],
+  ['습','스바냐'],['학','학개'],['슥','스가랴'],['말','말라기'],
+  ['마','마태복음'],['막','마가복음'],['눅','누가복음'],['요','요한복음'],['행','사도행전'],
+  ['롬','로마서'],['고전','고린도전서'],['고후','고린도후서'],['갈','갈라디아서'],['엡','에베소서'],
+  ['빌','빌립보서'],['골','골로새서'],['살전','데살로니가전서'],['살후','데살로니가후서'],
+  ['딤전','디모데전서'],['딤후','디모데후서'],['딛','디도서'],['몬','빌레몬서'],['히','히브리서'],
+  ['약','야고보서'],['벧전','베드로전서'],['벧후','베드로후서'],['요일','요한일서'],
+  ['요이','요한이서'],['요삼','요한삼서'],['유','유다서'],['계','요한계시록'],
+];
+const OT_N = 39;
+function refBook(r){                                  // '요일5:11-12' → '요일'
+  const t = (r || '').replace(/\s+/g,'').replace(/[.·]/g,'');
+  for(const k of BOOK_KEYS) if(t.startsWith(k)) return BOOKS[k];
+  return '';
+}
+function refPos(r){                                   // 정렬용 [장, 첫 절]
+  const m = normRef(r).match(/(\d+):(\d+)/);
+  return m ? [+m[1], +m[2]] : [0, 0];
+}
 /* 제목 앞머리 번호(1. / 10. / A. / (3) …)는 채점에서 뺀다 */
 const IDX = /^\s*(?:\(\s*\d+\s*\)|\d+\s*[.)]|[A-Za-z]\s*[.)])\s*/;
 function stripIdx(s){ let t=(s||'').trim(), p; do{ p=t; t=t.replace(IDX,''); }while(t!==p); return t; }
@@ -1573,7 +1662,7 @@ function renderSetup(){
 
   steps.push(`
     <p class="eyebrow">무엇을 외웠는지 확인할까요</p>
-    <p class="note mb">고르지 않은 것이 문제로 주어집니다. 셋 다 고르면 소구분과 순서만 보고 답해야 합니다.</p>
+    <p class="note mb">체크한 것은 내가 쓰고, 체크하지 않은 것은 화면에 보여 줍니다. 셋 다 고르면 소구분과 순서만 보고 답해야 합니다.</p>
     <div class="switchrow"><input type="checkbox" id="f_t" ${S.fields.t?'checked':''}>
       <label for="f_t"><div class="nm">제목</div><div class="ds">구절이나 본문을 보고 제목을 씁니다</div></label></div>
     <div class="switchrow"><input type="checkbox" id="f_r" ${S.fields.r?'checked':''}>
@@ -2208,8 +2297,9 @@ function doGrade(isRetry){
     S.graded = true; S.firstOk = credited;
     const k = key(S.queue[S.i]);
     a.prev = STATS[k] ? Object.assign({}, STATS[k]) : null;   // 그만두기로 되돌릴 때 쓴다
-    if(credited) STATS[k] = {ok:1};                           // 맞히면 복습 목록에서 빠지고 진도에 잡힌다
-    else STATS[k] = {miss: ((a.prev && a.prev.miss) || 0) + 1};
+    const tot = (a.prev && a.prev.tot) || 0;                  // 누적 틀린 횟수 — 맞혀도 지우지 않는다
+    if(credited) STATS[k] = tot ? {ok:1, tot} : {ok:1};       // 맞히면 복습 목록에서 빠지고 진도에 잡힌다
+    else STATS[k] = {miss: ((a.prev && a.prev.miss) || 0) + 1, tot: tot + 1};
     saveStats();
     const wasWrong = !!(a.prev && a.prev.miss > 0);
     a.okF = {}; a.fixedF = {};
@@ -2293,7 +2383,7 @@ function navShow(st){                         // 뒤로가기로 도착한 화�
   if(n === 'species')    return renderSpecies(st.k);
   if(n === 'search')     return renderSearch();
   if(n === 'progress')   return renderProgress();
-  if(n === 'verses')     return renderVerses(st.nm);
+  if(n === 'verses')     return renderVerses(st.sel || {nm:st.nm});
   if(n === 'help')       return renderHelp();
   if(n === 'test' && S.queue.length && S.i < S.queue.length) return renderTest();
   if(S.queue.length && S.i < S.queue.length) saveSession(true);   // 시험 중이었다면 저장하고 나간다
@@ -2306,11 +2396,47 @@ window.addEventListener('popstate', e => navShow(e.state));
 /* ---------- 구절 보기 (진도 + 범위별 목록 입구) ---------- */
 const rangeName = v => v.g2 ? v.g1 + ' › ' + v.g2 : v.g1;
 function versesIn(nm){ return VERSES.filter(v=>rangeName(v)===nm); }
+
+/* 성경별로 묶는다. 같은 구절이 여러 구분에 있으면 한 장으로 합치고 구분 이름을 모아 단다. */
+function bibleBooks(){
+  const byBook = new Map();
+  VERSES.forEach(v=>{
+    const bk = refBook(v.r); if(!bk) return;
+    if(!byBook.has(bk)) byBook.set(bk, new Map());
+    const m = byBook.get(bk), mk = normRef(v.r) + '|' + norm(v.x);
+    const it = m.get(mk);
+    const src = {tag:rangeName(v), tt:shownTitle(v), k:key(v)};
+    if(!it) m.set(mk, {v, keys:[key(v)], srcs:[src], pos:refPos(v.r)});
+    else {
+      it.keys.push(key(v));
+      if(!it.srcs.some(s=>s.tag === src.tag && s.tt === src.tt)) it.srcs.push(src);
+    }
+  });
+  const out = [];
+  BOOK_SEQ.forEach(([ab, full], i)=>{
+    const m = byBook.get(ab); if(!m) return;
+    const items = [...m.values()].sort((a,b)=> a.pos[0]-b.pos[0] || a.pos[1]-b.pos[1]);
+    out.push({bk:ab, full, ot:i < OT_N, items,
+              ok: items.filter(it=>it.keys.some(k=>(STATS[k]||{}).ok)).length});
+  });
+  return out;
+}
+/* 누적으로 많이 틀린 구절. 지금은 맞힌 것도 포함한다 — 여러 번 틀렸던 사실은 남으므로. */
+function topMissed(n){
+  return VERSES.map(v=>({v, tot:(STATS[key(v)]||{}).tot || 0}))
+               .filter(x=>x.tot > 0)
+               .sort((a,b)=> b.tot - a.tot)
+               .slice(0, n);
+}
 function renderProgress(){
   document.body.classList.remove('deckmode');    // 전체화면 스냅 모드 해제 — 안 하면 스크롤이 잠긴다
   document.body.classList.add('nofab');
+  const bible = S.pmode === 'bible';
   const rows = progressRows();
   const tot = rows.reduce((a,r)=>a+r.total, 0), got = rows.reduce((a,r)=>a+r.ok, 0);
+  const top = topMissed(5);
+  const books = bible ? bibleBooks() : [];
+  let side = '';                                 // 성경별에서 구약·신약 머리를 한 번씩만 넣는다
   app.innerHTML = `
     <div class="colhead">
       <h2>구절 보기</h2>
@@ -2321,14 +2447,43 @@ function renderProgress(){
       <div class="note">${tot}구절 중 <b>${got}구절</b>을 가장 최근 채점에서 맞혔습니다</div>
       <div class="gbar" style="max-width:340px;margin:14px auto 0"><div class="gfill" style="width:${got/tot*100}%"></div></div>
     </div>
-    <p class="colnote note">줄을 누르면 그 범위의 구절을 쭉 읽어볼 수 있습니다.</p>
-    <div class="prlist" id="prlist">${rows.map(r=>`
-      <div class="prrow go" data-nm="${esc(r.nm)}" role="button" tabindex="0">
-        <span class="prnm">${esc(r.nm)}</span>
-        <span class="prn ${r.ok===r.total?'full':''}">${r.ok} / ${r.total}</span>
-        <span class="prcar">›</span>
-        <span class="prbar"><span class="prfill ${r.ok===r.total?'full':''}" style="width:${r.ok/r.total*100}%"></span></span>
-      </div>`).join('')}</div>
+    ${top.length ? `
+    <div class="t5">
+      <b>내가 자주 틀리는 구절</b>
+      <div class="t5list" id="t5list">${top.map((x,i)=>`
+        <button class="t5row" data-go="${esc(key(x.v))}">
+          <span class="t5no">${i+1}</span>
+          <span class="t5ref">${esc(x.v.r)}</span>
+          <span class="t5tt">${esc(shownTitle(x.v))}</span>
+          <span class="t5n">${x.tot}번</span>
+        </button>`).join('')}</div>
+      <button class="mini" id="t5all">다섯 구절 이어서 풀기</button>
+    </div>` : ''}
+    <div class="vtools" id="pmode">
+      <button class="chip sm ${bible?'':'on'}" data-m="group">구분별</button>
+      <button class="chip sm ${bible?'on':''}" data-m="bible">성경별</button>
+    </div>
+    <p class="colnote note">줄을 누르면 그 ${bible?'책':'범위'}의 구절을 쭉 읽어볼 수 있습니다.</p>
+    <div class="prlist" id="prlist">${
+      bible
+      ? books.map(b=>{
+          const head = (b.ot && side !== 'ot') ? (side='ot', '<div class="bkside">구약</div>')
+                     : (!b.ot && side !== 'nt') ? (side='nt', '<div class="bkside">신약</div>') : '';
+          return head + `
+          <div class="prrow go" data-bk="${esc(b.bk)}" role="button" tabindex="0">
+            <span class="prnm">${esc(b.full)}</span>
+            <span class="prn ${b.ok===b.items.length?'full':''}">${b.ok} / ${b.items.length}</span>
+            <span class="prcar">›</span>
+            <span class="prbar"><span class="prfill ${b.ok===b.items.length?'full':''}" style="width:${b.ok/b.items.length*100}%"></span></span>
+          </div>`;
+        }).join('')
+      : rows.map(r=>`
+          <div class="prrow go" data-nm="${esc(r.nm)}" role="button" tabindex="0">
+            <span class="prnm">${esc(r.nm)}</span>
+            <span class="prn ${r.ok===r.total?'full':''}">${r.ok} / ${r.total}</span>
+            <span class="prcar">›</span>
+            <span class="prbar"><span class="prfill ${r.ok===r.total?'full':''}" style="width:${r.ok/r.total*100}%"></span></span>
+          </div>`).join('')}</div>
     <p class="colnote note">숫자에서는 틀리거나 아직 안 풀어본 구절이 빠집니다. 힌트를 보고 맞힌 것도 빠집니다.</p>
     <div class="btnrow colback"><button class="btn ghost" id="prback">돌아가기</button></div>`;
   foot.innerHTML = '';
@@ -2339,68 +2494,108 @@ function renderProgress(){
     putKey(VKEY, VER);
     renderProgress();
   };
-  document.getElementById('prlist').onclick = e => {
-    const r = e.target.closest('.prrow'); if(!r) return;
+  document.getElementById('pmode').onclick = e => {
+    const b = e.target.closest('.chip'); if(!b) return;
+    if((b.dataset.m === 'bible') === (S.pmode === 'bible')) return;
+    S.pmode = b.dataset.m;
+    renderProgress();
+  };
+  if(top.length){
+    document.getElementById('t5list').onclick = e => {
+      const b = e.target.closest('.t5row'); if(!b) return;
+      const v = VMAP.get(b.dataset.go); if(v) startWith([v]);
+    };
+    document.getElementById('t5all').onclick = ()=> startWith(top.map(x=>x.v));
+  }
+  const open = el => {
     S.vopen = new Set();
-    navTo({s:'verses', nm:r.dataset.nm}, ()=>renderVerses(r.dataset.nm));
+    const sel = el.dataset.bk ? {bk:el.dataset.bk} : {nm:el.dataset.nm};
+    navTo({s:'verses', sel}, ()=>renderVerses(sel));
+  };
+  document.getElementById('prlist').onclick = e => {
+    const r = e.target.closest('.prrow'); if(r) open(r);
   };
   document.getElementById('prlist').onkeydown = e => {
     if(e.key !== 'Enter' && e.key !== ' ') return;
     const r = e.target.closest('.prrow'); if(!r) return;
-    e.preventDefault(); S.vopen = new Set();
-    navTo({s:'verses', nm:r.dataset.nm}, ()=>renderVerses(r.dataset.nm));
+    e.preventDefault(); open(r);
   };
   document.getElementById('prback').onclick = navBack;
   window.scrollTo(0,0);
 }
 
-/* ---------- 범위 안의 구절 목록 ---------- */
+/* ---------- 구절 목록 ---------- */
 function verseSubs(list){                       // 남은 하위 구분(g3 › g4)으로 묶는다
   const groups = [];
-  list.forEach(v=>{
-    const gk = [v.g3, v.g4].filter(Boolean).join(' › ');
+  list.forEach(it=>{
+    const gk = [it.v.g3, it.v.g4].filter(Boolean).join(' › ');
     const last = groups[groups.length-1];
-    if(last && last.gk === gk) last.list.push(v);
-    else groups.push({gk, list:[v]});
+    if(last && last.gk === gk) last.list.push(it);
+    else groups.push({gk, list:[it]});
   });
   return groups;
 }
-function renderVerses(nm){
+function chapterSubs(items, bk){                // 성경별은 장으로 묶는다
+  const groups = [], unit = bk === '시' ? '편' : '장';
+  items.forEach(it=>{
+    const gk = it.pos[0] ? it.pos[0] + unit : '';
+    const last = groups[groups.length-1];
+    if(last && last.gk === gk) last.list.push(it);
+    else groups.push({gk, list:[it]});
+  });
+  return groups;
+}
+function renderVerses(sel){
   document.body.classList.remove('deckmode');
   document.body.classList.add('nofab');
-  const list = versesIn(nm);
-  if(!list.length) return renderProgress();     // 역본을 바꿔 범위가 사라진 경우
+  const bk = sel && sel.bk;
+  let title, groups, items;
+  if(bk){
+    const b = bibleBooks().find(x=>x.bk === bk);
+    if(!b || !b.items.length) return renderProgress();
+    title = b.full; items = b.items; groups = chapterSubs(items, bk);
+  } else {
+    const list = versesIn(sel.nm);
+    if(!list.length) return renderProgress();    // 역본을 바꿔 범위가 사라진 경우
+    title = sel.nm;
+    items = list.map(v=>({v, keys:[key(v)], srcs:null}));
+    groups = verseSubs(items);
+  }
   if(!S.vopen) S.vopen = new Set();
   const hide = !!S.vhide;
   let no = 0;
   app.innerHTML = `
     <div class="colhead">
-      <h2>${esc(nm)}</h2>
+      <h2>${esc(title)}</h2>
       <div class="chips searchver" id="vver">${Object.keys(VERNAME).map(k=>`
         <button class="chip ${VER===k?'on':''}" data-v="${k}">${VERNAME[k]}</button>`).join('')}
       </div>
-      <div class="note">${VERNAME[VER]} · ${list.length}구절</div>
+      <div class="note">${VERNAME[VER]} · ${items.length}구절</div>
     </div>
     <div class="vtools">
       <button class="chip sm ${hide?'on':''}" id="vhide">${hide?'본문 가리는 중':'본문 가리기'}</button>
       ${hide && S.vopen.size ? `<button class="chip sm" id="vfold">펼친 ${S.vopen.size}개 접기</button>` : ''}
     </div>
-    <div class="vlist" id="vlist">${verseSubs(list).map(g=>`
+    <div class="vlist" id="vlist">${groups.map(g=>`
       ${g.gk ? `<div class="vlsub">${esc(g.gk)}<span class="vlsn">${g.list.length}구절</span></div>` : ''}
-      ${g.list.map(v=>{ no++; const k = key(v), open = S.vopen.has(k); return `
+      ${g.list.map(it=>{ no++; const k = it.keys[0], open = S.vopen.has(k); return `
         <div class="vitem${hide?' hid':''}${open?' open':''}" data-k="${esc(k)}">
           <div class="vlhead">
             <span class="vno">${String(no).padStart(2,'0')}</span>
-            <span class="vref">${esc(v.r)}</span>
+            <span class="vref">${esc(it.v.r)}</span>
             <span class="vact">
               ${hide?`<span class="vhint">${open?'접기':'눌러서 보기'}</span>`:''}
               <button class="wgo" data-go="${esc(k)}">풀어보기</button>
             </span>
           </div>
-          <div class="vtt">${esc(shownTitle(v))}</div>
-          <div class="vtext">${esc(v.x)}</div>
+          ${it.srcs
+            ? `<div class="vsrcs">${it.srcs.map(s=>`
+                <div class="vsrc"><span class="vtag">${esc(s.tag)}</span><span class="vsrctt">${esc(s.tt)}</span></div>`).join('')}
+               </div>`
+            : `<div class="vtt">${esc(shownTitle(it.v))}</div>`}
+          <div class="vtext">${esc(it.v.x)}</div>
         </div>`; }).join('')}`).join('')}</div>
-    <div class="btnrow colback"><button class="btn" id="vall">이 범위 ${Math.min(list.length,60)}구절 풀기</button></div>
+    <div class="btnrow colback"><button class="btn" id="vall">이 ${bk?'책':'범위'} ${Math.min(items.length,60)}구절 풀기</button></div>
     <div class="btnrow colback"><button class="btn ghost" id="vback">돌아가기</button></div>`;
   foot.innerHTML = '';
 
@@ -2410,13 +2605,13 @@ function renderVerses(nm){
     setVersion(b.dataset.v, true);
     putKey(VKEY, VER);
     S.vopen = new Set();
-    renderVerses(nm);
+    renderVerses(sel);
   };
   document.getElementById('vhide').onclick = ()=>{
-    S.vhide = !S.vhide; S.vopen = new Set(); renderVerses(nm);
+    S.vhide = !S.vhide; S.vopen = new Set(); renderVerses(sel);
   };
   const fold = document.getElementById('vfold');
-  if(fold) fold.onclick = ()=>{ S.vopen = new Set(); renderVerses(nm); };
+  if(fold) fold.onclick = ()=>{ S.vopen = new Set(); renderVerses(sel); };
   document.getElementById('vlist').onclick = e => {
     const go = e.target.closest('.wgo');
     if(go){ const v = VMAP.get(go.dataset.go); if(v) startWith([v]); return; }
@@ -2431,13 +2626,13 @@ function renderVerses(nm){
     if(S.vopen.size && !f){
       f = document.createElement('button');
       f.className = 'chip sm'; f.id = 'vfold';
-      f.onclick = ()=>{ S.vopen = new Set(); renderVerses(nm); };
+      f.onclick = ()=>{ S.vopen = new Set(); renderVerses(sel); };
       document.querySelector('.vtools').appendChild(f);
     }
     if(f && !S.vopen.size) f.remove();
     else if(f) f.textContent = `펼친 ${S.vopen.size}개 접기`;
   };
-  document.getElementById('vall').onclick = ()=> startWith(list.slice(0,60));
+  document.getElementById('vall').onclick = ()=> startWith(items.slice(0,60).map(it=>it.v));
   document.getElementById('vback').onclick = navBack;
   window.scrollTo(0,0);
 }
@@ -2457,7 +2652,7 @@ function renderHelp(){
         <li>첫 화면에서 <b>아래로 넘기면</b> 다섯 단계가 차례로 나옵니다 —
           역본 고르기 → 범위 고르기 → 확인할 항목 → 출제 방식 → 문제 수.</li>
         <li><b>범위</b>는 구분 이름을 눌러 펼치고, 원하는 것만 체크하면 됩니다.</li>
-        <li><b>확인할 항목</b>에서 체크한 것은 문제에 보여 주고, 체크하지 않은 것을 답으로 씁니다.
+        <li><b>확인할 항목</b>에서 체크한 것은 내가 답으로 쓰고, 체크하지 않은 것은 문제에 보여 줍니다.
           셋 다 체크하면 소구분과 순서만 보고 답하게 됩니다.</li>
         <li><b>암송대회 시뮬레이션</b>을 켜면 고른 범위에서 구분마다 골고루 15문제가 나옵니다.
           구분별 문제 수는 <b>−</b> <b>+</b>로 바꿀 수 있습니다.</li>
@@ -2479,6 +2674,10 @@ function renderHelp(){
       <b>구절 보기 · 구절 찾기</b>
       <ul class="tips">
         <li>첫 화면의 <b>구절 보기</b>에서 범위별 진도를 보고, 줄을 누르면 그 범위의 구절이 쭉 나옵니다.</li>
+        <li><b>성경별</b>로 바꾸면 창세기부터 요한계시록 순서로 볼 수 있습니다.
+          <span class="sub">같은 구절이 여러 구분에 들어 있으면 한 장으로 합치고, 구분마다 붙은 제목을 나란히 보여 줍니다.</span></li>
+        <li>여러 번 틀린 구절은 <b>내가 자주 틀리는 구절</b>에 다섯 개까지 모입니다.
+          <span class="sub">나중에 맞혀도 목록에는 남습니다. 여러 번 틀렸던 구절은 다시 헷갈리기 쉬우니까요.</span></li>
         <li>목록 위의 <b>본문 가리기</b>를 켜면 제목과 장·절만 보입니다.
           <span class="sub">혼자 점검할 때 쓰세요. 각 줄을 누르면 그것만 펼쳐집니다.</span></li>
         <li>구절 옆 <b>풀어보기</b>를 누르면 그 구절만 바로 시험이 시작됩니다.</li>
@@ -2532,10 +2731,13 @@ function mergeRecords(d){                       // 큰 값 쪽으로 합친다 �
   let nw = 0, ng = 0;
   if(d.stats && typeof d.stats === 'object'){
     Object.keys(d.stats).forEach(k=>{
-      const im = Math.max(0, +((d.stats[k]||{}).miss) || 0);
-      if(!im) return;
-      if(im > ((STATS[k]||{}).miss || 0)){ STATS[k] = {miss:im}; nw++; }
-      if((d.stats[k]||{}).ok && !STATS[k]){ STATS[k] = {ok:1}; nw++; }   // 맞힌 기록만 있으면 옮긴다
+      const s = d.stats[k] || {}, cur = STATS[k] || null;
+      const im = Math.max(0, +s.miss || 0), it = Math.max(0, +s.tot || 0);
+      let ent = cur;
+      if(im > ((cur||{}).miss || 0)){ ent = {miss:im}; nw++; }
+      else if(s.ok && !cur){ ent = {ok:1}; nw++; }
+      if(it > ((ent||{}).tot || 0)) ent = Object.assign({}, ent || {}, {tot:it});
+      if(ent) STATS[k] = ent;
     });
     saveStats();
   }
@@ -2658,7 +2860,7 @@ function renderSpecies(kind){
     </div>`;
   foot.innerHTML = '';
   const $ = id => document.getElementById(id);
-  if($('pick')) $('pick').onclick = ()=>{ GROW.kind = kind; saveGrow(); renderCollection(); };
+  if($('pick')) $('pick').onclick = ()=>{ GROW.kind = kind; saveGrow(); navBack(); };
   if($('restart')) $('restart').onclick = ()=>{ gRestart(kind); renderSpecies(kind); };
   $('back').onclick = navBack;
   window.scrollTo(0,0);
